@@ -73,8 +73,8 @@ if command -v git >/dev/null 2>&1 && git -C "$work_dir" rev-parse --is-inside-wo
       *) repo="" ;;
     esac
   fi
-  branch="$(git -C "$work_dir" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-  [ "$branch" = "HEAD" ] && branch=""
+  # symbolic-ref はコミットがまだ無いブランチでも名前を返す。detached HEAD では失敗するので空になる
+  branch="$(git -C "$work_dir" symbolic-ref --short -q HEAD 2>/dev/null || true)"
 fi
 
 # --- 台帳 ---
