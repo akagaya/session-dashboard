@@ -2,27 +2,36 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Claude Code セッション台帳</title>
-<meta name="claude:search" content="Claude Code のセッションをエージェント状態ごとの列に並べる業務向けカンバンボード。要対応、実行中、待機、終了・不明の4列に、各セッションの名前、リポジトリ、ブランチ、フォルダ、実行環境、PR状態をカードで表示し、検索や環境・PRで絞り込める。セッションを開くリンクや teleport・resume コマンドのコピー、アーカイブができるセッションマネージャー。">
+<meta name="claude:search" content="Claude Code のセッションをエージェント状態ごとの列に並べる業務向けカンバンボード。要対応、実行中、待機、終了・不明の4列に、各セッションの名前、リポジトリ、ブランチ、フォルダ、実行環境、PR状態をカードで表示し、検索や環境・PRで絞り込める。スマホではタブと横スワイプで列を切り替える。セッションを開くリンクや teleport・resume コマンドのコピー、アーカイブ、ライト・ダークの切り替えができるセッションマネージャー。">
 <style>
 /* VOICE: 業務用の運用ボード。中立色、角は直角、装飾なし
    IDEA: 状態ごとに列が分かれた運用カンバン。カードは1セッション
    PICTURE: 4列のボードそのもの。列の上辺の色だけが状態を示す
    COLOUR and TYPE: 青みのない中立グレー、アクセントは青1色、要対応は赤、実行中は緑。紺と黄は使わない。システムフォント
-   LAYOUT: ヘッダー、ツールバー、4列ボード。狭い画面では列を縦に積む */
+   ライトが主。カードとボタンは影で浮かせる。絵文字は列見出し・実行環境だけに使う
+   LAYOUT: ヘッダー、ツールバー、4列ボード。狭い画面では列を横に並べてスワイプで切り替える */
 :root{color-scheme:light dark;
---bg:light-dark(#f3f3f3,#141414);--panel:light-dark(#ffffff,#1e1e1e);--col:light-dark(#ebebeb,#1a1a1a);--ink:light-dark(#1f1f1f,#ececec);--sub:light-dark(#6b6b6b,#a3a3a3);
---line:light-dark(#dcdcdc,#333333);--hover:light-dark(#f7f7f7,#262626);
---acc:light-dark(#2563eb,#6ea8fe);--acc-ink:light-dark(#ffffff,#111111);
---g:light-dark(#16a34a,#4ade80);--r:light-dark(#dc2626,#f87171);--n:light-dark(#8a8a8a,#7a7a7a);--n2:light-dark(#bdbdbd,#4a4a4a);--p:light-dark(#7c3aed,#a78bfa)}
+/* 面は 背景 < 列 < カード の順に明るくする。ダークでは差を 1.1:1 以上取り、境界線に頼らず面で分ける */
+--bg:light-dark(#f3f3f3,#000000);--col:light-dark(#e9e9e9,#141414);--panel:light-dark(#ffffff,#242424);
+--ink:light-dark(#1f1f1f,#e3e3e3);--sub:light-dark(#666666,#a6a6a6);--faint:light-dark(#8c8c8c,#7d7d7d);
+--line:light-dark(#d9d9d9,#3a3a3a);--hover:light-dark(#f5f5f5,#2e2e2e);
+/* 影はライト向け。ダークでは背景が暗く見えないので濃くしておくだけ */
+--sh:light-dark(rgb(0 0 0 / .07),rgb(0 0 0 / .5));--sh2:light-dark(rgb(0 0 0 / .12),rgb(0 0 0 / .6));
+/* ボタンは両モードとも白文字の青。ダークで明るい水色に反転させない */
+--acc:light-dark(#2563eb,#2f6fde);--acc-ink:#ffffff;
+/* 状態色はダークで彩度を落とす */
+--g:light-dark(#15803d,#3fb950);--r:light-dark(#dc2626,#f05d56);--n:light-dark(#8a8a8a,#7a7a7a);--n2:light-dark(#bdbdbd,#4a4a4a);--p:light-dark(#7c3aed,#a98bf0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* ページ内のテーマ切替。ビューアが付ける data-theme とは別の属性で上書きする */
+:root[data-user-theme=light]{color-scheme:light}:root[data-user-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;border-radius:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -34,11 +43,16 @@ button,select,input{font:inherit;color:inherit}
 .sync{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:13px;white-space:nowrap}
 .sync i{width:8px;height:8px;background:var(--n)}
 .sync.on i{background:var(--g)}
+.hr{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.theme{height:30px;min-width:64px;padding:0 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:12.5px;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px var(--sh)}
+.theme:hover{background:var(--hover);box-shadow:0 2px 5px var(--sh2)}
+.theme:active{box-shadow:none;transform:translateY(1px)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 14px;border-top:1px solid var(--line)}
-.tools input[type=search]{flex:1 1 260px;height:36px;padding:0 10px;border:1px solid var(--line);background:var(--panel);font-size:16px}
-.tools select{height:36px;padding:0 8px;border:1px solid var(--line);background:var(--panel)}
+.tools input[type=search]{flex:1 1 260px;height:36px;padding:0 10px;border:1px solid var(--line);background:var(--panel);font-size:16px;box-shadow:inset 0 1px 2px var(--sh)}
+.tools select{height:36px;padding:0 8px;border:1px solid var(--line);background:var(--panel);box-shadow:0 1px 2px var(--sh)}
 .tools label{display:flex;align-items:center;gap:6px;color:var(--sub);min-height:36px;cursor:pointer;white-space:nowrap}
 .tools input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
+.tools .br{display:none}
 .tools .cnt{margin-left:auto;color:var(--sub);font-size:13px;white-space:nowrap}
 </style>
 <div class="wrap">
@@ -47,7 +61,10 @@ button,select,input{font:inherit;color:inherit}
       <h1>Claude Code セッション</h1>
       <p>各セッションが登録した情報です。状態は最終更新時点の値です。</p>
     </div>
-    <div class="sync" id="sync"><i></i><span id="syncText">接続中</span></div>
+    <div class="hr">
+      <div class="sync" id="sync"><i></i><span id="syncText">接続中</span></div>
+      <button class="theme" id="theme" aria-label="テーマ: 自動（押すと切り替え）">自動</button>
+    </div>
   </header>
 
   <div class="tools">
@@ -57,12 +74,14 @@ button,select,input{font:inherit;color:inherit}
       <option value="cloud">クラウド</option>
       <option value="local">ローカル</option>
     </select>
+    <span class="br"></span>
     <label><input type="checkbox" id="pr"> PR オープンのみ</label>
     <label><input type="checkbox" id="arch"> アーカイブを含める</label>
     <span class="cnt" id="cnt"></span>
   </div>
 
 <style>
+.tabs{display:none}
 .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
 .lane{background:var(--col);border:1px solid var(--line);border-top:3px solid var(--n2);display:flex;flex-direction:column;min-height:160px}
 .lane[data-k=attn]{border-top-color:var(--r)}.lane[data-k=running]{border-top-color:var(--g)}.lane[data-k=idle]{border-top-color:var(--n)}
@@ -73,26 +92,75 @@ button,select,input{font:inherit;color:inherit}
 .cards{display:grid;gap:8px;padding:0 8px 8px}
 .none{color:var(--sub);font-size:13px;padding:14px 6px;text-align:center}
 .more{border:1px dashed var(--line);background:none;color:var(--sub);height:36px;cursor:pointer}
-@media(max-width:1100px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.board{grid-template-columns:minmax(0,1fr)}.lane{min-height:0}}
+
+/* 1100px 以下：列を横に並べ、横スクロール（スワイプ）で切り替える。次の列の端を見せて、続きがあることを示す */
+@media(max-width:1100px){
+  .board{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;align-items:stretch}
+  .board::-webkit-scrollbar{display:none}
+  .lane{flex:0 0 44%;scroll-snap-align:start}
+}
+/* 640px 以下：1画面1列。上にタブを出し、ヘッダーを詰め、列ごとに縦スクロールする */
+@media(max-width:640px){
+  .tabs{display:flex;border-bottom:1px solid var(--line);margin:0 -12px;padding:0 4px}
+  .tabs button{flex:1 1 0;height:44px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--sub);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap}
+  .tabs button b{font-weight:600;color:var(--faint)}
+  .tabs button[data-k=attn] b.has{color:var(--r)}
+  .tabs button[aria-selected=true]{color:var(--ink)}
+  .tabs button[aria-selected=true][data-k=attn]{border-bottom-color:var(--r)}
+  .tabs button[aria-selected=true][data-k=running]{border-bottom-color:var(--g)}
+  .tabs button[aria-selected=true][data-k=idle]{border-bottom-color:var(--n)}
+  .tabs button[aria-selected=true][data-k=done]{border-bottom-color:var(--n2)}
+  .tabs button{padding:0 4px;gap:4px}
+  .wrap{height:100dvh;display:flex;flex-direction:column;padding:10px 12px 0;padding-bottom:env(safe-area-inset-bottom)}
+  .hdr{padding-bottom:8px;flex-wrap:nowrap}
+  .hr{gap:8px}
+  .sync span{display:none}
+  .theme{height:32px}
+  .hdr h1{font-size:17px}
+  .hdr p{display:none}
+  .tools{padding:4px 0 6px;gap:2px 8px;border-top:0}
+  .tools input[type=search]{flex:1 1 0}
+  .tools label{min-height:32px;font-size:13px}
+  .tools .cnt{display:none}
+  .tools .br{display:block;flex:0 0 100%;height:0}
+  .board{flex:1 1 auto;min-height:0;padding-top:0;margin:0 -12px;gap:0}
+  .lane{flex:0 0 100%;min-height:0;border:0;background:none;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-stop:always}
+  .lane h2{display:none}
+  .cards{padding:10px 12px 24px}
+}
 </style>
+  <div class="tabs" role="tablist" aria-label="状態">
+    <button role="tab" data-k="attn" aria-selected="true">🔔 要対応<b id="t-attn">0</b></button>
+    <button role="tab" data-k="running" aria-selected="false">⚡ 実行中<b id="t-running">0</b></button>
+    <button role="tab" data-k="idle" aria-selected="false">💤 待機<b id="t-idle">0</b></button>
+    <button role="tab" data-k="done" aria-selected="false">🏁 終了<b id="t-done">0</b></button>
+  </div>
   <div class="board" id="board">
-    <section class="lane" data-k="attn" aria-labelledby="h-attn"><h2 id="h-attn"><span>要対応 <small>権限待ち・入力待ち</small></span><b id="n-attn">0</b></h2><div class="cards" id="l-attn"><div class="none">読み込み中…</div></div></section>
-    <section class="lane" data-k="running" aria-labelledby="h-running"><h2 id="h-running"><span>実行中</span><b id="n-running">0</b></h2><div class="cards" id="l-running"></div></section>
-    <section class="lane" data-k="idle" aria-labelledby="h-idle"><h2 id="h-idle"><span>待機 <small>ターン終了</small></span><b id="n-idle">0</b></h2><div class="cards" id="l-idle"></div></section>
-    <section class="lane" data-k="done" aria-labelledby="h-done"><h2 id="h-done"><span>終了・不明 <small>12時間以上更新なしを含む</small></span><b id="n-done">0</b></h2><div class="cards" id="l-done"></div></section>
+    <section class="lane" data-k="attn" aria-labelledby="h-attn"><h2 id="h-attn"><span>🔔 要対応 <small>権限待ち・入力待ち</small></span><b id="n-attn">0</b></h2><div class="cards" id="l-attn"><div class="none">読み込み中…</div></div></section>
+    <section class="lane" data-k="running" aria-labelledby="h-running"><h2 id="h-running"><span>⚡ 実行中</span><b id="n-running">0</b></h2><div class="cards" id="l-running"></div></section>
+    <section class="lane" data-k="idle" aria-labelledby="h-idle"><h2 id="h-idle"><span>💤 待機 <small>ターン終了</small></span><b id="n-idle">0</b></h2><div class="cards" id="l-idle"></div></section>
+    <section class="lane" data-k="done" aria-labelledby="h-done"><h2 id="h-done"><span>🏁 終了・不明 <small>12時間以上更新なしを含む</small></span><b id="n-done">0</b></h2><div class="cards" id="l-done"></div></section>
   </div>
 </div>
 
 <style>
-.card{background:var(--panel);border:1px solid var(--line);padding:10px 12px;display:grid;gap:4px}
-.card:hover{border-color:var(--n)}
-.card.dim{color:var(--sub)}
-.ttl{font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.card{background:var(--panel);border:1px solid var(--line);padding:10px 12px;display:grid;gap:4px;box-shadow:0 1px 2px var(--sh),0 2px 8px var(--sh);transition:box-shadow .15s}
+.card:hover{border-color:var(--n);box-shadow:0 2px 4px var(--sh),0 6px 16px var(--sh2)}
+.card.dim{background:var(--col);box-shadow:none}
+.card.dim .ttl{color:var(--sub)}
+/* タイトルを最も強くし、識別子は補助色に落とす */
+/* 1行目：左にタイトル、右上に実行環境（固定位置） */
+.hd{display:flex;align-items:flex-start;gap:10px}
+.ttl{flex:1 1 auto;font-weight:600;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.env{flex:0 0 auto;max-width:45%;font-size:12px;line-height:20px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 2行目：リポジトリとブランチ（固定位置）。横並びで、はみ出す分は省略 */
+.rb{display:flex;gap:10px;color:var(--sub);white-space:nowrap}
+.rb span{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+.rb .none-v{color:var(--faint)}
+.st{font-size:12.5px;color:var(--sub)}
+.st.attn{color:var(--r);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:0 10px;color:var(--sub);font-size:12.5px;overflow-wrap:anywhere}
-.row .mono{color:var(--ink)}
-.card.dim .row .mono{color:var(--sub)}
-.sub{font-size:12px;color:var(--sub)}
+.row .mono{color:var(--sub)}
 .note{font-size:12.5px;color:var(--sub);border-left:2px solid var(--line);padding-left:8px;overflow-wrap:anywhere}
 .pr.open,.pr.draft{color:var(--g)}.pr.merged{color:var(--p)}.pr.closed{color:var(--sub)}
 .pr a{color:inherit}
@@ -104,24 +172,39 @@ button,select,input{font:inherit;color:inherit}
 .ext li{padding-left:8px;border-left:2px solid var(--line);color:var(--sub);overflow-wrap:anywhere}
 .ext li.flag{border-left-color:var(--r);color:var(--ink)}
 .card.dim .ext li.flag{color:var(--sub)}
-.tag{font-size:11.5px;padding:0 5px;border:1px solid var(--line);color:var(--sub);margin-left:6px;white-space:nowrap}
-.ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}
+.tag{font-size:11.5px;padding:0 5px;border:1px solid var(--line);color:var(--sub);margin-left:6px;white-space:nowrap;font-weight:400}
+.ft{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}
 .ft time{font-size:12px;color:var(--sub);white-space:nowrap}
-.ops{display:flex;flex-wrap:wrap;gap:4px}
-.btn{height:28px;padding:0 8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;font-size:12.5px}
-.btn:hover{background:var(--hover)}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
-@media(max-width:640px){.btn{height:36px;padding:0 10px}}
-.toast{position:fixed;right:16px;bottom:16px;background:var(--ink);color:var(--panel);padding:10px 14px;font-size:13px;max-width:min(92vw,520px);overflow-wrap:anywhere;opacity:0;transform:translateY(6px);pointer-events:none;transition:.15s}
+/* フッター左：最終更新と PR（固定位置）。幅が足りなければ左側だけ折り返す */
+.meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:12.5px}
+.ops{flex:none;display:flex;gap:4px;position:relative}
+.btn{height:28px;padding:0 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;font-size:12.5px;box-shadow:0 1px 2px var(--sh)}
+.btn:hover{background:var(--hover);box-shadow:0 2px 5px var(--sh2)}
+.btn:active{box-shadow:none;transform:translateY(1px)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+/* teleport / resume / アーカイブはメニューにまとめる。誤タップでアーカイブしないため */
+.menu{position:relative}
+.menu>summary{list-style:none}
+.menu>summary::-webkit-details-marker{display:none}
+.menu[open]>summary{background:var(--hover)}
+.menu .pop{position:absolute;right:0;top:calc(100% + 4px);z-index:5;min-width:200px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 10px var(--sh2),0 12px 28px var(--sh2);display:grid}
+.menu .pop button{height:36px;padding:0 12px;border:0;background:none;text-align:left;cursor:pointer;font-size:13px;white-space:nowrap}
+.menu .pop button:hover{background:var(--hover)}
+.menu .pop button+button{border-top:1px solid var(--line)}
+.menu .pop .sub{font-size:12px;color:var(--sub)}
+@media(max-width:640px){.btn{height:36px;padding:0 12px}}
+.toast{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);box-shadow:0 4px 14px var(--sh2);padding:10px 14px;font-size:13px;max-width:min(92vw,520px);overflow-wrap:anywhere;opacity:0;transform:translateY(6px);pointer-events:none;transition:.15s;display:flex;gap:12px;align-items:center}
 .toast.show{opacity:1;transform:none;pointer-events:auto}
+.toast button{border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:4px 0;font-weight:600;white-space:nowrap}
 </style>
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastUndo" hidden>元に戻す</button></div>
 
 <script>
 {
 const $ = s => document.querySelector(s);
 const STATE = {running:'実行中', waiting_permission:'権限待ち', waiting_input:'入力待ち', idle:'待機', ended:'終了', unknown:'不明'};
 const LANE = {waiting_permission:'attn', waiting_input:'attn', running:'running', idle:'idle', ended:'done', unknown:'done'};
+const LANES = ['attn', 'running', 'idle', 'done'];
 const PR = {open:'オープン', draft:'ドラフト', merged:'マージ済み', closed:'クローズ'};
 const STALE_H = 12, DONE_LIMIT = 15;
 let docs = [], canWrite = true, doneAll = false;
@@ -130,13 +213,12 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const https = u => typeof u === 'string' && /^https:\/\//.test(u) ? u : null;
 const dt = v => { const d = new Date(v); return isNaN(d) ? null : d; };
 const abs = d => d ? d.toLocaleString('ja-JP', {year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
+const dur = s => s < 60 ? '1分未満' : s < 3600 ? Math.floor(s / 60) + '分' : s < 86400 ? Math.floor(s / 3600) + '時間' : Math.floor(s / 86400) + '日';
 const rel = d => {
   if (!d) return '—';
   const s = Math.round((Date.now() - d) / 1000);
   if (s < 60) return 'たった今';
-  if (s < 3600) return Math.floor(s / 60) + '分前';
-  if (s < 86400) return Math.floor(s / 3600) + '時間前';
-  if (s < 86400 * 7) return Math.floor(s / 86400) + '日前';
+  if (s < 86400 * 7) return dur(s) + '前';
   return abs(d).slice(0, 10);
 };
 const eff = r => {
@@ -146,7 +228,6 @@ const eff = r => {
   return !last || Date.now() - last > STALE_H * 3600e3 ? 'unknown' : st;
 };
 const prOpen = r => r.pr && (r.pr.state === 'open' || r.pr.state === 'draft');
-const shortId = id => id ? (id.length > 22 ? id.slice(0, 18) + '…' : id) : '';
 
 // 拡張欄 ext：ページは名前空間の意味を知らず、決まった形（label / summary / items / updatedAt）だけを描く
 const EXT_ITEMS = 3;
@@ -168,58 +249,106 @@ function ext(r) {
   }).join('');
 }
 
-let tt;
-function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 3500); }
+let tt, undoFn = null;
+function toast(m, undo) {
+  $('#toastText').textContent = m; undoFn = undo || null; $('#toastUndo').hidden = !undo;
+  $('#toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('#toast').classList.remove('show'), undo ? 6000 : 3500);
+}
+
+// 状態の行：要対応は「入力待ち 12分」のように経過時間を添える（agentStateAt 基準）
+function stateLine(r, st, lane) {
+  if (lane === 'attn') {
+    const at = dt(r.agentStateAt) || dt(r.lastSeenAt);
+    return `<div class="st attn">${STATE[st]}${at ? ' ' + esc(dur(Math.round((Date.now() - at) / 1000))) : ''}</div>`;
+  }
+  if (lane === 'done') {
+    const stale = st === 'unknown' && r.agentState && r.agentState !== 'unknown' ? `（最終: ${STATE[r.agentState] || r.agentState}）` : '';
+    return `<div class="st">${STATE[st]}${esc(stale)}</div>`;
+  }
+  return '';
+}
 
 function card(r) {
   const st = eff(r), url = https(r.url), prUrl = https(r.pr?.url), last = dt(r.lastSeenAt);
   const lane = LANE[st];
-  const stale = st === 'unknown' && r.agentState && r.agentState !== 'unknown' ? `（最終: ${STATE[r.agentState] || r.agentState}）` : '';
-  const env = r.env?.kind === 'cloud' ? 'クラウド' + (r.env.envType ? ' · ' + r.env.envType : '') : r.env?.kind === 'local' ? (r.env.host || 'ローカル') + ' · ローカル' : '';
-  const id = r.cloudSessionId || r.localSessionId;
-  const subState = lane === 'attn' || lane === 'done' ? `<span class="sub">${STATE[st]}${esc(stale)}</span>` : '';
+  const env = r.env?.kind === 'cloud' ? '☁️ クラウド' : r.env?.kind === 'local' ? '💻 ' + (r.env.host || 'ローカル') : '';
+  const envFull = r.env?.kind === 'cloud' ? 'クラウド' + (r.env.envType ? ' · ' + r.env.envType : '') : r.env?.kind === 'local' ? 'ローカル' + (r.env.host ? ' · ' + r.env.host : '') : '';
+  const menu = [
+    r.cloudSessionId ? `<button data-copy="claude --teleport ${esc(r.cloudSessionId)}">teleport コマンドをコピー</button>` : '',
+    r.localSessionId && r.env?.kind === 'local' ? `<button data-copy="claude --resume ${esc(r.localSessionId)}">resume コマンドをコピー</button>` : '',
+    canWrite ? `<button data-arch="${esc(r._id)}" data-v="${r.archived ? '0' : '1'}">${r.archived ? 'アーカイブから戻す' : 'アーカイブ'}</button>` : '',
+  ].join('');
   return `<article class="card ${lane === 'done' || r.archived ? 'dim' : ''}">
-    <div class="ttl">${esc(r.title || '（無題）')}${r.archived ? '<span class="tag">アーカイブ</span>' : ''}</div>
-    ${subState}
-    ${r.repo || r.branch ? `<div class="row">${r.repo ? `<span class="mono">${esc(r.repo)}</span>` : ''}${r.branch ? `<span class="mono">${esc(r.branch)}</span>` : ''}</div>` : ''}
-    <div class="row">${r.folder ? `<span>${esc(r.folder)}/</span>` : ''}${env ? `<span>${esc(env)}</span>` : ''}${id ? `<span class="mono" title="${esc(id)}">${esc(shortId(id))}</span>` : ''}</div>
-    ${r.pr?.state && PR[r.pr.state] ? `<div class="row"><span class="pr ${esc(r.pr.state)}">PR ${prUrl ? `<a href="${esc(prUrl)}" target="_blank" rel="noopener">#${esc(r.pr.number ?? '')}</a>` : '#' + esc(r.pr.number ?? '')} ${PR[r.pr.state]}</span></div>` : ''}
+    <div class="hd"><div class="ttl">${esc(r.title || '（無題）')}${r.archived ? '<span class="tag">アーカイブ</span>' : ''}</div>${env ? `<div class="env" title="${esc(envFull)}">${esc(env)}</div>` : ''}</div>
+    <div class="rb mono">${r.repo ? `<span title="${esc(r.repo)}">${esc(r.repo)}</span>` : '<span class="none-v">リポジトリなし</span>'}${r.branch ? `<span title="${esc(r.branch)}">${esc(r.branch)}</span>` : ''}</div>
+    ${stateLine(r, st, lane)}
+    ${r.folder || r.env?.envType ? `<div class="row">${r.folder ? `<span>${esc(r.folder)}/</span>` : ''}${r.env?.kind === 'cloud' && r.env.envType ? `<span>${esc(r.env.envType)}</span>` : ''}</div>` : ''}
     ${ext(r)}
     ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
     <div class="ft">
-      <time title="${esc(abs(last))}">${esc(rel(last))}</time>
+      <div class="meta"><time title="${esc(abs(last))}">${esc(rel(last))}</time>${r.pr?.state && PR[r.pr.state] ? `<span class="pr ${esc(r.pr.state)}">PR ${prUrl ? `<a href="${esc(prUrl)}" target="_blank" rel="noopener">#${esc(r.pr.number ?? '')}</a>` : '#' + esc(r.pr.number ?? '')} ${PR[r.pr.state]}</span>` : ''}</div>
       <div class="ops">
         ${url ? `<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">開く</a>` : ''}
-        ${r.cloudSessionId ? `<button class="btn" data-copy="claude --teleport ${esc(r.cloudSessionId)}">teleport</button>` : ''}
-        ${r.localSessionId && r.env?.kind === 'local' ? `<button class="btn" data-copy="claude --resume ${esc(r.localSessionId)}">resume</button>` : ''}
-        ${canWrite ? `<button class="btn" data-arch="${esc(r._id)}" data-v="${r.archived ? '0' : '1'}">${r.archived ? '戻す' : 'アーカイブ'}</button>` : ''}
+        ${menu ? `<details class="menu"><summary class="btn" aria-label="その他の操作">その他</summary><div class="pop">${menu}</div></details>` : ''}
       </div>
     </div>
   </article>`;
 }
 
 function render() {
+  // 開いているメニューは描き直しで閉じるので、自動更新中は描き直さない
+  if (document.querySelector('.menu[open]')) return;
   const q = $('#q').value.trim().toLowerCase(), env = $('#env').value, onlyPr = $('#pr').checked, showArch = $('#arch').checked;
   const rows = docs.filter(r =>
     (showArch || !r.archived) && (!env || r.env?.kind === env) && (!onlyPr || prOpen(r)) &&
     (!q || [r.title, r.repo, r.branch, r.folder, r.env?.host, r.note, r.cloudSessionId, extText(r)].join(' ').toLowerCase().includes(q)));
   rows.sort((a, b) => (dt(b.lastSeenAt) || 0) - (dt(a.lastSeenAt) || 0));
   $('#cnt').textContent = rows.length + ' 件';
-  for (const k of ['attn', 'running', 'idle', 'done']) {
+  for (const k of LANES) {
     let list = rows.filter(r => LANE[eff(r)] === k);
+    // 要対応は待ち時間の長い順（古い順）に並べる
+    if (k === 'attn') list.sort((a, b) => (dt(a.agentStateAt) || dt(a.lastSeenAt) || 0) - (dt(b.agentStateAt) || dt(b.lastSeenAt) || 0));
     $('#n-' + k).textContent = list.length;
+    $('#t-' + k).textContent = list.length;
+    $('#t-' + k).classList.toggle('has', list.length > 0);
     const hidden = k === 'done' && !doneAll ? Math.max(0, list.length - DONE_LIMIT) : 0;
     if (hidden) list = list.slice(0, DONE_LIMIT);
     $('#l-' + k).innerHTML = list.length
       ? list.map(card).join('') + (hidden ? `<button class="more" id="more">残り ${hidden} 件を表示</button>` : '')
       : `<div class="none">${docs.length ? '該当なし' : 'まだ登録されたセッションはありません'}</div>`;
   }
+  const n = rows.filter(r => LANE[eff(r)] === 'attn').length;
+  document.title = (n ? `(${n}) ` : '') + 'Claude Code セッション台帳';
 }
 
+// タブとスワイプの同期。横スクロールの位置から今の列を決める
+const board = $('#board'), tabs = [...document.querySelectorAll('.tabs button')];
+const swipe = () => getComputedStyle(board).display === 'flex';
+function setTab(k) { tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.k === k))); }
+function goLane(k, smooth = true) {
+  const lane = board.querySelector(`.lane[data-k=${k}]`);
+  board.scrollTo({left: lane.offsetLeft - board.offsetLeft, behavior: smooth ? 'smooth' : 'instant'});
+  setTab(k); try { sessionStorage.setItem('lane', k); } catch {}
+}
+tabs.forEach(t => t.addEventListener('click', () => goLane(t.dataset.k)));
+let sf;
+board.addEventListener('scroll', () => {
+  cancelAnimationFrame(sf);
+  sf = requestAnimationFrame(() => {
+    const w = board.querySelector('.lane').offsetWidth + parseFloat(getComputedStyle(board).columnGap || 0);
+    const k = LANES[Math.min(LANES.length - 1, Math.round(board.scrollLeft / w))];
+    setTab(k); try { sessionStorage.setItem('lane', k); } catch {}
+  });
+}, {passive: true});
+
 document.addEventListener('click', async e => {
+  // メニューの外を押したら閉じる
+  document.querySelectorAll('.menu[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; });
   if (e.target.closest('#more')) { doneAll = true; render(); return; }
+  if (e.target.closest('#toastUndo') && undoFn) { const f = undoFn; undoFn = null; $('#toast').classList.remove('show'); f(); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) {
+    cp.closest('.menu').open = false;
     const text = cp.dataset.copy;
     try { await navigator.clipboard.writeText(text); toast('コピーしました: ' + text); }
     catch { toast('コピーできませんでした: ' + text); }
@@ -227,17 +356,37 @@ document.addEventListener('click', async e => {
   }
   const ar = e.target.closest('[data-arch]');
   if (ar && window.__db) {
-    ar.disabled = true;
-    try { await window.__db.doc('sessions/' + ar.dataset.arch).update({archived: ar.dataset.v === '1'}); toast(ar.dataset.v === '1' ? 'アーカイブしました' : 'アーカイブから戻しました'); }
+    ar.closest('.menu').open = false;
+    const id = ar.dataset.arch, v = ar.dataset.v === '1';
+    const set = async val => window.__db.doc('sessions/' + id).update({archived: val});
+    try {
+      await set(v);
+      toast(v ? 'アーカイブしました' : 'アーカイブから戻しました', async () => { try { await set(!v); } catch { toast('元に戻せませんでした'); } });
+    }
     catch (err) { if (err?.code === 'invalid_argument') { canWrite = false; render(); toast('この表示では変更できません'); } else toast('保存できませんでした'); }
-    ar.disabled = false;
   }
 });
+document.addEventListener('toggle', () => { if (!document.querySelector('.menu[open]')) render(); }, true);
 ['#q', '#env', '#pr', '#arch'].forEach(s => $(s).addEventListener('input', render));
 const clock = setInterval(render, 60e3);
 
-function sync(on, text) { $('#sync').classList.toggle('on', on); $('#syncText').textContent = text; }
+// テーマ切替。押すたびに 自動 → ライト → ダーク と回す。選択はこの端末のブラウザにだけ残す（保存できなくても動く）
+const THEMES = [['', '自動'], ['light', 'ライト'], ['dark', 'ダーク']];
+let theme = '';
+function setTheme(v, save = true) {
+  theme = v;
+  if (v) document.documentElement.dataset.userTheme = v; else delete document.documentElement.dataset.userTheme;
+  const label = THEMES.find(t => t[0] === v)[1];
+  $('#theme').textContent = label;
+  $('#theme').setAttribute('aria-label', `テーマ: ${label}（押すと切り替え）`);
+  if (save) try { v ? localStorage.setItem('theme', v) : localStorage.removeItem('theme'); } catch {}
+}
+$('#theme').addEventListener('click', () => setTheme(THEMES[(THEMES.findIndex(t => t[0] === theme) + 1) % THEMES.length][0]));
+try { const v = localStorage.getItem('theme'); if (v === 'light' || v === 'dark') setTheme(v, false); } catch {}
 
+function sync(on, text) { $('#sync').classList.toggle('on', on); $('#syncText').textContent = text; $('#sync').title = text; }
+
+let first = true;
 (async () => {
   const db = await window.claude?.use?.('db');
   if (!db) { sync(false, '未接続'); $('#l-attn').innerHTML = '<div class="none">この表示ではデータを読み込めません。サインインした状態で開いてください。</div>'; return; }
@@ -248,6 +397,13 @@ function sync(on, text) { $('#sync').classList.toggle('on', on); $('#syncText').
     docs = snap.docs.filter(d => d.exists).map(d => ({...d.data(), _id: d.id}));
     if (!snap.metadata.fromCache) { clearTimeout(timer); sync(true, '同期済み ' + new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'})); }
     render();
+    // 初回だけ表示する列を決める：前回見ていた列、なければ要対応、空なら実行中
+    if (first && swipe()) {
+      first = false;
+      let k = null; try { k = sessionStorage.getItem('lane'); } catch {}
+      if (!LANES.includes(k)) k = $('#t-attn').textContent !== '0' ? 'attn' : 'running';
+      goLane(k, false);
+    }
   }, err => {
     clearTimeout(timer);
     sync(false, '同期停止');
