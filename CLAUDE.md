@@ -99,6 +99,7 @@
 - コメントやドキュメントは日本語で書く（bat / PowerShell など文字化けの恐れがある場合は除く）
 - 結果が変わる不明点は推測で進めず、ユーザーに確認する
 - 公開リポジトリなので、slug・セッション ID・Artifact の URL をコミットしない。必要なら `CLAUDE.local.md` に書く
+  - コミットメッセージ、PR の本文・タイトル、Issue や PR へのコメントも同じ扱い。Claude Code が既定で付ける帰属表示のうち、セッション URL を含むもの（`Claude-Session:` トレーラー、PR 本文末尾の `https://claude.ai/code/session_...`）は付けない。`Co-Authored-By` トレーラーと PR 本文の「Generated with Claude Code」の行は付けてよい
 - 外部への通信に個人情報を含めない。PC 名とフォルダ末尾名は上記の決定どおり送ってよいが、それ以外（氏名、メール、フルパスなど）は送る前に確認する
 - 作業は新規ブランチで行い、ブランチ名は作業内容が分かるものにする
 - コミットの author は `akagaya <8995726+akagaya@users.noreply.github.com>` を使う。Claude が作成したコミットには `Co-Authored-By: Claude` トレーラーを付ける
