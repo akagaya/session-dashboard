@@ -55,7 +55,7 @@
 - 両ツールは同じ db を見ている（`ArtifactData` で書いた文書をローカルの `db_get` で読めた）
 - `ArtifactData` の `url` には `https://claude.ai/code/artifact/<slug>`（slug は UUID 形式）を渡せる。`https://claude.ai/artifact/<短い ID>` 形式（`Artifact` の list に出る URL）でも同じ db を読めた
 - `ArtifactData` の `update` に古い `if_version` を渡すと `version_mismatch` で失敗し、何も書かれない（競合検出は機能する）
-- `SESSION_LEDGER_SLUG` をローカルの設定に書いても、クラウドのセッションには入らない（環境に環境変数が無いセッションで未設定を確認）
+- 環境変数（`SESSION_LEDGER_SLUG` を含む）はクラウド環境ごとに設定する。設定していない環境で起動したセッションには入らない（Default に設定済みでも、別の環境で起動したセッションでは未設定だった）
 - `claude -p`（SDK モード）では `claude-artifacts` が既定で読み込まれない（`artifact_tool_off (sdk_default_off)`）
 - デスクトップアプリ起点のクラウドでは `CLAUDE_CODE_DISABLE_ARTIFACT=1` でも db ツールは使えた
 
