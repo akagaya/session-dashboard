@@ -10,11 +10,36 @@ Claude Code のセッション（クラウド・ローカル）を状態別の�
    - ローカル：`~/.claude/settings.json` の `env`
    - クラウド：環境の設定（環境変数またはセットアップスクリプト）
    - 未設定の場合は、セッション側の Claude がタイトルで Artifact を探す
-3. 各セッションに登録用プラグインを入れる（未実装）
+3. 各セッションに登録用プラグイン `session-ledger` を入れる（下記）
+
+## プラグイン `session-ledger`
+
+このリポジトリはプラグインのマーケットプレイス `session-dashboard` を兼ねる。
+
+- SessionStart フック（startup / resume / clear / compact のすべて）が、文書キー・repo・ブランチなどの値と「作業内容が分かったら登録せよ」という短い指示を注入する
+- 登録・更新の手順はスキル `session-ledger` にある。セッション側の Claude が、使える db ツール（`mcp__claude-artifacts__db_*` か `ArtifactData`）を判定して書く
+- フックは bash で書いており、Windows のネイティブ環境は想定していない
+
+### 導入
+
+ローカル：
+
+```
+claude plugin marketplace add akagaya/session-dashboard
+claude plugin install session-ledger@session-dashboard
+```
+
+クラウド：環境のセットアップスクリプトに同じ 2 行を書く。`SESSION_LEDGER_SLUG` は環境の環境変数で渡す（ローカルの `~/.claude/settings.json` はクラウドに引き継がれない）。
+
+### 台帳の指定方法
+
+`SESSION_LEDGER_SLUG` には Artifact の UUID（`claude-artifacts` の db ツールが `slug` として受け取る値）を入れる。`ArtifactData` には `https://claude.ai/code/artifact/<slug>` を渡す。
 
 ## ファイル
 
 - `index.html` … ページ本体（単一ファイル、外部依存なし）
+- `.claude-plugin/marketplace.json` … マーケットプレイス定義
+- `plugins/session-ledger/` … プラグイン本体（`hooks/`、`skills/session-ledger/SKILL.md`）
 
 ## データ構造
 
@@ -70,3 +95,4 @@ Claude Code のセッション（クラウド・ローカル）を状態別の�
 ```
 
 既存ドキュメントへの書き込みには `ifVersion` が必要（`db_get` で取得）。
+`ArtifactData` では新規作成が `set`、更新が `update` + `if_version`（`get` で取得した `version`）。

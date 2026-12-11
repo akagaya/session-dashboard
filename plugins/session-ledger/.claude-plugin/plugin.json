@@ -1,0 +1,9 @@
+{
+  "name": "session-ledger",
+  "version": "0.1.0",
+  "description": "セッション開始時に台帳への登録情報と指示を注入し、セッション側の Claude が台帳に自分を登録・更新する",
+  "author": {
+    "name": "akagaya"
+  },
+  "repository": "https://github.com/akagaya/session-dashboard"
+}
