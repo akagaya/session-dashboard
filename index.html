@@ -149,7 +149,14 @@ button,select,input{font:inherit;color:inherit}
 .card.dim{background:var(--col);box-shadow:none}
 .card.dim .ttl{color:var(--sub)}
 /* タイトルを最も強くし、識別子は補助色に落とす */
-.ttl{font-weight:600;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+/* 1行目：左にタイトル、右上に実行環境（固定位置） */
+.hd{display:flex;align-items:flex-start;gap:10px}
+.ttl{flex:1 1 auto;font-weight:600;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.env{flex:0 0 auto;max-width:45%;font-size:12px;line-height:20px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 2行目：リポジトリとブランチ（固定位置）。横並びで、はみ出す分は省略 */
+.rb{display:flex;gap:10px;color:var(--sub);white-space:nowrap}
+.rb span{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+.rb .none-v{color:var(--faint)}
 .st{font-size:12.5px;color:var(--sub)}
 .st.attn{color:var(--r);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:0 10px;color:var(--sub);font-size:12.5px;overflow-wrap:anywhere}
@@ -262,17 +269,18 @@ function stateLine(r, st, lane) {
 function card(r) {
   const st = eff(r), url = https(r.url), prUrl = https(r.pr?.url), last = dt(r.lastSeenAt);
   const lane = LANE[st];
-  const env = r.env?.kind === 'cloud' ? '☁️ クラウド' + (r.env.envType ? ' · ' + r.env.envType : '') : r.env?.kind === 'local' ? '💻 ' + (r.env.host || 'ローカル') + ' · ローカル' : '';
+  const env = r.env?.kind === 'cloud' ? '☁️ クラウド' : r.env?.kind === 'local' ? '💻 ' + (r.env.host || 'ローカル') : '';
+  const envFull = r.env?.kind === 'cloud' ? 'クラウド' + (r.env.envType ? ' · ' + r.env.envType : '') : r.env?.kind === 'local' ? 'ローカル' + (r.env.host ? ' · ' + r.env.host : '') : '';
   const menu = [
     r.cloudSessionId ? `<button data-copy="claude --teleport ${esc(r.cloudSessionId)}">teleport コマンドをコピー</button>` : '',
     r.localSessionId && r.env?.kind === 'local' ? `<button data-copy="claude --resume ${esc(r.localSessionId)}">resume コマンドをコピー</button>` : '',
     canWrite ? `<button data-arch="${esc(r._id)}" data-v="${r.archived ? '0' : '1'}">${r.archived ? 'アーカイブから戻す' : 'アーカイブ'}</button>` : '',
   ].join('');
   return `<article class="card ${lane === 'done' || r.archived ? 'dim' : ''}">
-    <div class="ttl">${esc(r.title || '（無題）')}${r.archived ? '<span class="tag">アーカイブ</span>' : ''}</div>
+    <div class="hd"><div class="ttl">${esc(r.title || '（無題）')}${r.archived ? '<span class="tag">アーカイブ</span>' : ''}</div>${env ? `<div class="env" title="${esc(envFull)}">${esc(env)}</div>` : ''}</div>
+    <div class="rb mono">${r.repo ? `<span title="${esc(r.repo)}">${esc(r.repo)}</span>` : '<span class="none-v">リポジトリなし</span>'}${r.branch ? `<span title="${esc(r.branch)}">${esc(r.branch)}</span>` : ''}</div>
     ${stateLine(r, st, lane)}
-    ${r.repo || r.branch ? `<div class="row">${r.repo ? `<span class="mono">${esc(r.repo)}</span>` : ''}${r.branch ? `<span class="mono">${esc(r.branch)}</span>` : ''}</div>` : ''}
-    <div class="row">${r.folder ? `<span>${esc(r.folder)}/</span>` : ''}${env ? `<span>${esc(env)}</span>` : ''}</div>
+    ${r.folder || r.env?.envType ? `<div class="row">${r.folder ? `<span>${esc(r.folder)}/</span>` : ''}${r.env?.kind === 'cloud' && r.env.envType ? `<span>${esc(r.env.envType)}</span>` : ''}</div>` : ''}
     ${r.pr?.state && PR[r.pr.state] ? `<div class="row"><span class="pr ${esc(r.pr.state)}">PR ${prUrl ? `<a href="${esc(prUrl)}" target="_blank" rel="noopener">#${esc(r.pr.number ?? '')}</a>` : '#' + esc(r.pr.number ?? '')} ${PR[r.pr.state]}</span></div>` : ''}
     ${ext(r)}
     ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
