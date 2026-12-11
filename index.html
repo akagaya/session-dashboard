@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code セッション台帳</title>
+<meta name="claude:search" content="Claude Code のセッションをエージェント状態ごとの列に並べる業務向けカンバンボード。要対応、実行中、待機、終了・不明の4列に、各セッションの名前、リポジトリ、ブランチ、フォルダ、実行環境、PR状態をカードで表示し、検索や環境・PRで絞り込める。セッションを開くリンクや teleport・resume コマンドのコピー、アーカイブができるセッションマネージャー。">
+<style>
+/* VOICE: 業務用の運用ボード。中立色、角は直角、装飾なし
+   IDEA: 状態ごとに列が分かれた運用カンバン。カードは1セッション
+   PICTURE: 4列のボードそのもの。列の上辺の色だけが状態を示す
+   COLOUR and TYPE: 青みのない中立グレー、アクセントは青1色、要対応は赤、実行中は緑。紺と黄は使わない。システムフォント
+   LAYOUT: ヘッダー、ツールバー、4列ボード。狭い画面では列を縦に積む */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f3f3,#141414);--panel:light-dark(#ffffff,#1e1e1e);--col:light-dark(#ebebeb,#1a1a1a);--ink:light-dark(#1f1f1f,#ececec);--sub:light-dark(#6b6b6b,#a3a3a3);
+--line:light-dark(#dcdcdc,#333333);--hover:light-dark(#f7f7f7,#262626);
+--acc:light-dark(#2563eb,#6ea8fe);--acc-ink:light-dark(#ffffff,#111111);
+--g:light-dark(#16a34a,#4ade80);--r:light-dark(#dc2626,#f87171);--n:light-dark(#8a8a8a,#7a7a7a);--n2:light-dark(#bdbdbd,#4a4a4a);--p:light-dark(#7c3aed,#a78bfa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;border-radius:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1600px;margin:0 auto;padding:20px max(2vw,12px) 40px}
+.hdr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-bottom:14px}
+.hdr h1{font-size:20px;font-weight:600;margin:0}
+.hdr p{margin:2px 0 0;color:var(--sub);font-size:13px}
+.sync{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:13px;white-space:nowrap}
+.sync i{width:8px;height:8px;background:var(--n)}
+.sync.on i{background:var(--g)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 14px;border-top:1px solid var(--line)}
+.tools input[type=search]{flex:1 1 260px;height:36px;padding:0 10px;border:1px solid var(--line);background:var(--panel);font-size:16px}
+.tools select{height:36px;padding:0 8px;border:1px solid var(--line);background:var(--panel)}
+.tools label{display:flex;align-items:center;gap:6px;color:var(--sub);min-height:36px;cursor:pointer;white-space:nowrap}
+.tools input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
+.tools .cnt{margin-left:auto;color:var(--sub);font-size:13px;white-space:nowrap}
+</style>
+<div class="wrap">
+  <header class="hdr">
+    <div>
+      <h1>Claude Code セッション</h1>
+      <p>各セッションが登録した情報です。状態は最終更新時点の値です。</p>
+    </div>
+    <div class="sync" id="sync"><i></i><span id="syncText">接続中</span></div>
+  </header>
+
+  <div class="tools">
+    <input type="search" id="q" placeholder="タイトル、リポジトリ、ブランチ、PC名で検索" aria-label="検索">
+    <select id="env" aria-label="実行環境">
+      <option value="">すべての環境</option>
+      <option value="cloud">クラウド</option>
+      <option value="local">ローカル</option>
+    </select>
+    <label><input type="checkbox" id="pr"> PR オープンのみ</label>
+    <label><input type="checkbox" id="arch"> アーカイブを含める</label>
+    <span class="cnt" id="cnt"></span>
+  </div>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.lane{background:var(--col);border:1px solid var(--line);border-top:3px solid var(--n2);display:flex;flex-direction:column;min-height:160px}
+.lane[data-k=attn]{border-top-color:var(--r)}.lane[data-k=running]{border-top-color:var(--g)}.lane[data-k=idle]{border-top-color:var(--n)}
+.lane h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;padding:10px 12px;font-size:13px;font-weight:600}
+.lane h2 small{font-weight:400;color:var(--sub);font-size:12px}
+.lane h2 b{font-weight:600;font-size:13px;color:var(--sub)}
+.lane[data-k=attn] h2 b{color:var(--r)}
+.cards{display:grid;gap:8px;padding:0 8px 8px}
+.none{color:var(--sub);font-size:13px;padding:14px 6px;text-align:center}
+.more{border:1px dashed var(--line);background:none;color:var(--sub);height:36px;cursor:pointer}
+@media(max-width:1100px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.board{grid-template-columns:minmax(0,1fr)}.lane{min-height:0}}
+</style>
+  <div class="board" id="board">
+    <section class="lane" data-k="attn" aria-labelledby="h-attn"><h2 id="h-attn"><span>要対応 <small>権限待ち・入力待ち</small></span><b id="n-attn">0</b></h2><div class="cards" id="l-attn"><div class="none">読み込み中…</div></div></section>
+    <section class="lane" data-k="running" aria-labelledby="h-running"><h2 id="h-running"><span>実行中</span><b id="n-running">0</b></h2><div class="cards" id="l-running"></div></section>
+    <section class="lane" data-k="idle" aria-labelledby="h-idle"><h2 id="h-idle"><span>待機 <small>ターン終了</small></span><b id="n-idle">0</b></h2><div class="cards" id="l-idle"></div></section>
+    <section class="lane" data-k="done" aria-labelledby="h-done"><h2 id="h-done"><span>終了・不明 <small>12時間以上更新なしを含む</small></span><b id="n-done">0</b></h2><div class="cards" id="l-done"></div></section>
+  </div>
+</div>
+
+<style>
+.card{background:var(--panel);border:1px solid var(--line);padding:10px 12px;display:grid;gap:4px}
+.card:hover{border-color:var(--n)}
+.card.dim{color:var(--sub)}
+.ttl{font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:0 10px;color:var(--sub);font-size:12.5px;overflow-wrap:anywhere}
+.row .mono{color:var(--ink)}
+.card.dim .row .mono{color:var(--sub)}
+.sub{font-size:12px;color:var(--sub)}
+.note{font-size:12.5px;color:var(--sub);border-left:2px solid var(--line);padding-left:8px;overflow-wrap:anywhere}
+.pr.open,.pr.draft{color:var(--g)}.pr.merged{color:var(--p)}.pr.closed{color:var(--sub)}
+.pr a{color:inherit}
+.tag{font-size:11.5px;padding:0 5px;border:1px solid var(--line);color:var(--sub);margin-left:6px;white-space:nowrap}
+.ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}
+.ft time{font-size:12px;color:var(--sub);white-space:nowrap}
+.ops{display:flex;flex-wrap:wrap;gap:4px}
+.btn{height:28px;padding:0 8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;font-size:12.5px}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+@media(max-width:640px){.btn{height:36px;padding:0 10px}}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--ink);color:var(--panel);padding:10px 14px;font-size:13px;max-width:min(92vw,520px);overflow-wrap:anywhere;opacity:0;transform:translateY(6px);pointer-events:none;transition:.15s}
+.toast.show{opacity:1;transform:none;pointer-events:auto}
+</style>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const STATE = {running:'実行中', waiting_permission:'権限待ち', waiting_input:'入力待ち', idle:'待機', ended:'終了', unknown:'不明'};
+const LANE = {waiting_permission:'attn', waiting_input:'attn', running:'running', idle:'idle', ended:'done', unknown:'done'};
+const PR = {open:'オープン', draft:'ドラフト', merged:'マージ済み', closed:'クローズ'};
+const STALE_H = 12, DONE_LIMIT = 15;
+let docs = [], canWrite = true, doneAll = false;
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const https = u => typeof u === 'string' && /^https:\/\//.test(u) ? u : null;
+const dt = v => { const d = new Date(v); return isNaN(d) ? null : d; };
+const abs = d => d ? d.toLocaleString('ja-JP', {year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}) : '';
+const rel = d => {
+  if (!d) return '—';
+  const s = Math.round((Date.now() - d) / 1000);
+  if (s < 60) return 'たった今';
+  if (s < 3600) return Math.floor(s / 60) + '分前';
+  if (s < 86400) return Math.floor(s / 3600) + '時間前';
+  if (s < 86400 * 7) return Math.floor(s / 86400) + '日前';
+  return abs(d).slice(0, 10);
+};
+const eff = r => {
+  const st = STATE[r.agentState] ? r.agentState : 'unknown';
+  if (st === 'ended') return st;
+  const last = dt(r.lastSeenAt);
+  return !last || Date.now() - last > STALE_H * 3600e3 ? 'unknown' : st;
+};
+const prOpen = r => r.pr && (r.pr.state === 'open' || r.pr.state === 'draft');
+const shortId = id => id ? (id.length > 22 ? id.slice(0, 18) + '…' : id) : '';
+
+let tt;
+function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 3500); }
+
+function card(r) {
+  const st = eff(r), url = https(r.url), prUrl = https(r.pr?.url), last = dt(r.lastSeenAt);
+  const lane = LANE[st];
+  const stale = st === 'unknown' && r.agentState && r.agentState !== 'unknown' ? `（最終: ${STATE[r.agentState] || r.agentState}）` : '';
+  const env = r.env?.kind === 'cloud' ? 'クラウド' + (r.env.envType ? ' · ' + r.env.envType : '') : r.env?.kind === 'local' ? (r.env.host || 'ローカル') + ' · ローカル' : '';
+  const id = r.cloudSessionId || r.localSessionId;
+  const subState = lane === 'attn' || lane === 'done' ? `<span class="sub">${STATE[st]}${esc(stale)}</span>` : '';
+  return `<article class="card ${lane === 'done' || r.archived ? 'dim' : ''}">
+    <div class="ttl">${esc(r.title || '（無題）')}${r.archived ? '<span class="tag">アーカイブ</span>' : ''}</div>
+    ${subState}
+    ${r.repo || r.branch ? `<div class="row">${r.repo ? `<span class="mono">${esc(r.repo)}</span>` : ''}${r.branch ? `<span class="mono">${esc(r.branch)}</span>` : ''}</div>` : ''}
+    <div class="row">${r.folder ? `<span>${esc(r.folder)}/</span>` : ''}${env ? `<span>${esc(env)}</span>` : ''}${id ? `<span class="mono" title="${esc(id)}">${esc(shortId(id))}</span>` : ''}</div>
+    ${r.pr?.state && PR[r.pr.state] ? `<div class="row"><span class="pr ${esc(r.pr.state)}">PR ${prUrl ? `<a href="${esc(prUrl)}" target="_blank" rel="noopener">#${esc(r.pr.number ?? '')}</a>` : '#' + esc(r.pr.number ?? '')} ${PR[r.pr.state]}</span></div>` : ''}
+    ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+    <div class="ft">
+      <time title="${esc(abs(last))}">${esc(rel(last))}</time>
+      <div class="ops">
+        ${url ? `<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">開く</a>` : ''}
+        ${r.cloudSessionId ? `<button class="btn" data-copy="claude --teleport ${esc(r.cloudSessionId)}">teleport</button>` : ''}
+        ${r.localSessionId && r.env?.kind === 'local' ? `<button class="btn" data-copy="claude --resume ${esc(r.localSessionId)}">resume</button>` : ''}
+        ${canWrite ? `<button class="btn" data-arch="${esc(r._id)}" data-v="${r.archived ? '0' : '1'}">${r.archived ? '戻す' : 'アーカイブ'}</button>` : ''}
+      </div>
+    </div>
+  </article>`;
+}
+
+function render() {
+  const q = $('#q').value.trim().toLowerCase(), env = $('#env').value, onlyPr = $('#pr').checked, showArch = $('#arch').checked;
+  const rows = docs.filter(r =>
+    (showArch || !r.archived) && (!env || r.env?.kind === env) && (!onlyPr || prOpen(r)) &&
+    (!q || [r.title, r.repo, r.branch, r.folder, r.env?.host, r.note, r.cloudSessionId].join(' ').toLowerCase().includes(q)));
+  rows.sort((a, b) => (dt(b.lastSeenAt) || 0) - (dt(a.lastSeenAt) || 0));
+  $('#cnt').textContent = rows.length + ' 件';
+  for (const k of ['attn', 'running', 'idle', 'done']) {
+    let list = rows.filter(r => LANE[eff(r)] === k);
+    $('#n-' + k).textContent = list.length;
+    const hidden = k === 'done' && !doneAll ? Math.max(0, list.length - DONE_LIMIT) : 0;
+    if (hidden) list = list.slice(0, DONE_LIMIT);
+    $('#l-' + k).innerHTML = list.length
+      ? list.map(card).join('') + (hidden ? `<button class="more" id="more">残り ${hidden} 件を表示</button>` : '')
+      : `<div class="none">${docs.length ? '該当なし' : 'まだ登録されたセッションはありません'}</div>`;
+  }
+}
+
+document.addEventListener('click', async e => {
+  if (e.target.closest('#more')) { doneAll = true; render(); return; }
+  const cp = e.target.closest('[data-copy]');
+  if (cp) {
+    const text = cp.dataset.copy;
+    try { await navigator.clipboard.writeText(text); toast('コピーしました: ' + text); }
+    catch { toast('コピーできませんでした: ' + text); }
+    return;
+  }
+  const ar = e.target.closest('[data-arch]');
+  if (ar && window.__db) {
+    ar.disabled = true;
+    try { await window.__db.doc('sessions/' + ar.dataset.arch).update({archived: ar.dataset.v === '1'}); toast(ar.dataset.v === '1' ? 'アーカイブしました' : 'アーカイブから戻しました'); }
+    catch (err) { if (err?.code === 'invalid_argument') { canWrite = false; render(); toast('この表示では変更できません'); } else toast('保存できませんでした'); }
+    ar.disabled = false;
+  }
+});
+['#q', '#env', '#pr', '#arch'].forEach(s => $(s).addEventListener('input', render));
+const clock = setInterval(render, 60e3);
+
+function sync(on, text) { $('#sync').classList.toggle('on', on); $('#syncText').textContent = text; }
+
+(async () => {
+  const db = await window.claude?.use?.('db');
+  if (!db) { sync(false, '未接続'); $('#l-attn').innerHTML = '<div class="none">この表示ではデータを読み込めません。サインインした状態で開いてください。</div>'; return; }
+  window.__db = db;
+  try { const u = await window.claude.use('user'); if (u && typeof u.can === 'function' && await u.can('data.write') === false) canWrite = false; } catch {}
+  const timer = setTimeout(() => sync(false, docs.length ? '同期が遅れています' : '応答がありません'), 10e3);
+  db.collection('sessions').onSnapshot(snap => {
+    docs = snap.docs.filter(d => d.exists).map(d => ({...d.data(), _id: d.id}));
+    if (!snap.metadata.fromCache) { clearTimeout(timer); sync(true, '同期済み ' + new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'})); }
+    render();
+  }, err => {
+    clearTimeout(timer);
+    sync(false, '同期停止');
+    if (err?.code === 'quota_exceeded') toast('容量上限に達しました。不要なセッションを削除してください。');
+  });
+})();
+}
+</script>
+</body>
+</html>
