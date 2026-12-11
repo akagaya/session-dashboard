@@ -11,7 +11,7 @@
       "name": "session-ledger",
       "source": "./plugins/session-ledger",
       "description": "セッション開始時に台帳への登録情報と指示を注入し、セッション側の Claude が台帳に自分を登録・更新する",
-      "version": "0.2.0"
+      "version": "0.2.1"
     }
   ]
 }
