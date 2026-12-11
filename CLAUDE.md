@@ -12,7 +12,7 @@
 - ダッシュボード本体 `index.html` は Artifact として公開済み（所有者のみ閲覧可）。capability は `{"db": {}, "user": {}}`
 - 台帳への読み書きは、ローカル CLI・クラウドの両方で確認済み（下記「確認済みの事実」）
 - スキーマ・状態値・書き込み例は `README.md` を参照
-- プラグインは未着手
+- プラグイン `session-ledger` の初版を実装済み（`plugins/session-ledger/`、マーケットプレイスは `.claude-plugin/marketplace.json`）。クラウド（`claude --cloud` 相当の引き継ぎ起点）でフック出力どおりに `ArtifactData` で登録できることを確認済み。ローカル CLI・デスクトップアプリ起点での実機確認は未実施
 
 ## 決定事項
 
@@ -38,7 +38,7 @@
 | `CLAUDE_CODE_REMOTE` | 未設定 | `true` |
 | `CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE` | 未設定 | `cloud_default` など |
 | `CLAUDE_CODE_REMOTE_SESSION_ID` | 未設定 | `cse_...` |
-| `CLAUDE_CODE_ENTRYPOINT` | `cli` | `remote_desktop`（デスクトップアプリ起点）など |
+| `CLAUDE_CODE_ENTRYPOINT` | `cli` | `remote_desktop`（デスクトップアプリ起点）、`remote`（ローカルセッションからの引き継ぎ起点）など |
 | `CLAUDE_CODE_USER_EMAIL` | — | **実メールアドレスが入っている**。フックで `env` をまとめて送らず、必要な変数だけ名前で取り出すこと |
 
 - URL 側のセッション ID は `CLAUDE_CODE_REMOTE_SESSION_ID` の `cse_` を `session_` に置き換えたもの。公式ドキュメント（claude-code-on-the-web）に `https://claude.ai/code/${CLAUDE_CODE_REMOTE_SESSION_ID/#cse_/session_}` と明記があり、実測でも 2 件一致した
@@ -50,9 +50,12 @@
 |---|---|---|---|
 | ローカル CLI | `mcp__claude-artifacts__db_*` | `set` / `merge` | `merge` + `ifVersion` |
 | クラウド（デスクトップアプリ起点） | `mcp__claude-artifacts__db_*`（ToolSearch で遅延ロード） | `merge` | `merge` + `ifVersion` |
-| クラウド（CLI の `claude --cloud` 起点） | `ArtifactData`（`claude-artifacts` は無い） | `set` | `update`（文書が無いと失敗する） |
+| クラウド（CLI の `claude --cloud` 起点、ローカルからの引き継ぎ起点 `remote`） | `ArtifactData`（`claude-artifacts` は無い） | `set` | `update` + `if_version`（文書が無いと失敗する） |
 
 - 両ツールは同じ db を見ている（`ArtifactData` で書いた文書をローカルの `db_get` で読めた）
+- `ArtifactData` の `url` には `https://claude.ai/code/artifact/<slug>`（slug は UUID 形式）を渡せる。`https://claude.ai/artifact/<短い ID>` 形式（`Artifact` の list に出る URL）でも同じ db を読めた
+- `ArtifactData` の `update` に古い `if_version` を渡すと `version_mismatch` で失敗し、何も書かれない（競合検出は機能する）
+- 環境変数（`SESSION_LEDGER_SLUG` を含む）はクラウド環境ごとに設定する。設定していない環境で起動したセッションには入らない（Default に設定済みでも、別の環境で起動したセッションでは未設定だった）
 - `claude -p`（SDK モード）では `claude-artifacts` が既定で読み込まれない（`artifact_tool_off (sdk_default_off)`）
 - デスクトップアプリ起点のクラウドでは `CLAUDE_CODE_DISABLE_ARTIFACT=1` でも db ツールは使えた
 
@@ -73,19 +76,18 @@
 ## 未確認事項
 
 1. Web 起点・GitHub Action 起点のクラウド環境で、どちらの db ツールが提供されるか
-2. `ArtifactData` の `update` で `ifVersion` 相当の競合検出ができるか
+2. プラグインを実際にインストールした状態（ローカル CLI、デスクトップアプリ起点のクラウド）で、フックの注入とスキルの読み込みが期待どおり働くか
 
-## 次の作業：プラグイン
+## プラグインの構成（実装済み）
 
-想定構成（未実装）。
+| 項目 | 内容 |
+|---|---|
+| マーケットプレイス名 | `session-dashboard`（`.claude-plugin/marketplace.json`） |
+| プラグイン名 | `session-ledger`（`plugins/session-ledger/`） |
+| SessionStart フック | `hooks/session-start.sh`。matcher なし（全起動種別）。値と短い指示をプレーンテキストで標準出力に出す。jq に依存しない |
+| スキル | `skills/session-ledger/SKILL.md`。台帳の特定、ツール判定、新規作成と更新、書く内容とタイミング。手順の正はこのスキル一箇所 |
 
-- **SessionStart フック**（`command`）：以下を集めて `additionalContext` で注入する
-  - PC 名（`hostname`）、フォルダ末尾名、`owner/repo`、ブランチ、`CLAUDE_CODE_SESSION_ID`、`CLAUDE_CODE_REMOTE` / 環境種別、URL 側のセッション ID、`SESSION_LEDGER_SLUG`
-  - 「作業内容が分かった時点でタイトルを付けて `sessions/<key>` に登録せよ」という指示
-- **スキル**：状態や PR を更新するときの手順書
-  - キーの決め方、slug が未設定のときの探し方
-  - 使えるツールの判定（`claude-artifacts` の db ツールか `ArtifactData` か）と、ツールごとの新規作成・更新の操作
-- 状態の更新タイミングは、モデルが動いているとき（開始、PR 作成時、作業完了時）に限られる
+- 状態の更新タイミングは、モデルが動いているとき（開始、質問前、作業完了時、PR 作成時）に限られる。`waiting_permission` は書けない
 
 ## 作業ルール
 

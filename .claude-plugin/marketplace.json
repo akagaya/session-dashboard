@@ -1,0 +1,17 @@
+{
+  "name": "session-dashboard",
+  "owner": {
+    "name": "akagaya"
+  },
+  "metadata": {
+    "description": "Claude Code セッション台帳に関するプラグイン"
+  },
+  "plugins": [
+    {
+      "name": "session-ledger",
+      "source": "./plugins/session-ledger",
+      "description": "セッション開始時に台帳への登録情報と指示を注入し、セッション側の Claude が台帳に自分を登録・更新する",
+      "version": "0.1.0"
+    }
+  ]
+}

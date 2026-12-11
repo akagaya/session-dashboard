@@ -1,0 +1,16 @@
+{
+  "description": "セッション開始時（startup / resume / clear / compact のすべて）に台帳登録用の情報と指示を注入する",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
