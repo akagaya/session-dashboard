@@ -39,7 +39,7 @@ claude plugin install session-ledger@session-dashboard
 
 - `index.html` … ページ本体（単一ファイル、外部依存なし）
 - `.claude-plugin/marketplace.json` … マーケットプレイス定義
-- `plugins/session-ledger/` … プラグイン本体（`hooks/`、`skills/session-ledger/SKILL.md`）
+- `plugins/session-ledger/` … プラグイン本体（`hooks/`、`skills/session-ledger/SKILL.md`、`skills/session-ledger/adapters/`）
 
 ## データ構造
 
@@ -69,6 +69,27 @@ claude plugin install session-ledger@session-dashboard
 | `lastSeenAt` | ISO8601 | 最終更新時刻 |
 | `note` | string | 任意のメモ |
 | `archived` | boolean | ページから操作する |
+| `ext` | object | 拡張欄。下記参照 |
+
+### 拡張欄 `ext`
+
+他のツールやプラグインが持つセッションの状態を載せるための汎用の欄。キーは名前空間で、ページは名前空間の意味を知らずに次の形だけを描画する。
+
+| フィールド | 型 | 内容 |
+|---|---|---|
+| `ext.<名前空間>` | object \| null | `null` なら表示しない |
+| `ext.<名前空間>.label` | string | 見出し |
+| `ext.<名前空間>.summary` | string | 1 行の要約 |
+| `ext.<名前空間>.items` | `{text: string, flag: boolean}[]` | 項目。`flag: true` は強調。先頭 3 件まで表示 |
+| `ext.<名前空間>.updatedAt` | ISO8601 | この内容の時点 |
+
+何をどの名前空間に書くかは、スキルのアダプタ（`plugins/session-ledger/skills/session-ledger/adapters/`）が決める。現在のアダプタ：
+
+| 名前空間 | 元 | 内容 |
+|---|---|---|
+| `open-items` | [open-items](https://github.com/akagaya/claude-code-mods/tree/main/plugins/open-items) の台帳ツール | 開いている件数と、blocking の項目（最大 3 件、本文は 30 字程度） |
+
+アダプタは、元のツールがそのセッションで使えるときだけ働く。元のプラグインに台帳側の変更は要らない。
 
 ### agentState とカンバンの列
 

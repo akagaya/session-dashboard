@@ -12,6 +12,7 @@
 - ダッシュボード本体 `index.html` は Artifact として公開済み（所有者のみ閲覧可）。capability は `{"db": {}, "user": {}}`
 - 台帳への読み書きは、ローカル CLI・クラウドの両方で確認済み（下記「確認済みの事実」）
 - スキーマ・状態値・書き込み例は `README.md` を参照
+- 汎用の拡張欄 `ext` と、open-items 用のアダプタを追加（session-ledger 0.2.0）。ページの描画はモックデータで確認済み。実際のセッションでアダプタが働くかは未確認
 - プラグイン `session-ledger` の初版を実装済み（`plugins/session-ledger/`、マーケットプレイスは `.claude-plugin/marketplace.json`）。クラウド（`claude --cloud` 相当の引き継ぎ起点）でフック出力どおりに `ArtifactData` で登録できることを確認済み。モバイルアプリ起点（`remote_mobile`）のクラウドでも、フックの注入・スキルの読み込み・`claude-artifacts` での登録と更新を確認済み（2026-12-11）。ローカル CLI・デスクトップアプリ起点での実機確認は未実施
 
 ## 決定事項
@@ -27,6 +28,9 @@
 | 状態の持ち方 | エージェント状態（`agentState`）と PR 状態（`pr.state`）は別軸で持つ |
 | UI | 業務向け。状態別カンバン（要対応／実行中／待機／終了・不明）、PR はカード内の属性 |
 | UI の禁止事項 | 紺と黄色は使わない。角丸は使わない。絵文字・パステル・ピル型バッジは使わない |
+| 他プラグインの情報 | 汎用の拡張欄 `ext.<名前空間>` に、決まった形（`label` / `summary` / `items[{text, flag}]` / `updatedAt`）で載せる。ページは名前空間の意味を知らない |
+| 拡張欄への連携の置き場所 | session-ledger のスキルのアダプタ（`skills/session-ledger/adapters/`）。連携元のプラグイン（open-items など）は変更しない。依存は「session-ledger が連携元のツール名を知る」の一方向だけ |
+| open-items の載せ方 | 件数と blocking の項目（最大 3 件、本文 30 字程度）のみ。出力トークンを抑えるため全件は送らない。既存の状態更新の書き込みに相乗りし、変化があったときだけ書く |
 
 ## 確認済みの事実
 
@@ -57,6 +61,7 @@
 - `ArtifactData` の `url` には `https://claude.ai/code/artifact/<slug>`（slug は UUID 形式）を渡せる。`https://claude.ai/artifact/<短い ID>` 形式（`Artifact` の list に出る URL）でも同じ db を読めた
 - `ArtifactData` の `update` に古い `if_version` を渡すと `version_mismatch` で失敗し、何も書かれない（競合検出は機能する）
 - `claude-artifacts` の `db_write`（`merge`）に古い `ifVersion` を渡した場合も、409 `version_mismatch` で失敗し、何も書かれない
+- `claude-artifacts` の `merge` は入れ子のオブジェクトを深くマージする（`ext.a` を書いた後に `ext.b` を書いても `ext.a` は残る）。配列は丸ごと置き換わる。`{"__delete__": true}` は入れ子の中でも効く（2026-12-11、クラウドで確認）
 - 環境変数（`SESSION_LEDGER_SLUG` を含む）はクラウド環境ごとに設定する。設定していない環境で起動したセッションには入らない（Default に設定済みでも、別の環境で起動したセッションでは未設定だった）
 - `claude -p`（SDK モード）では `claude-artifacts` が既定で読み込まれない（`artifact_tool_off (sdk_default_off)`）
 - デスクトップアプリ起点のクラウドでは `CLAUDE_CODE_DISABLE_ARTIFACT=1` でも db ツールは使えた
@@ -79,6 +84,8 @@
 
 1. Web 起点・GitHub Action 起点のクラウド環境で、どちらの db ツールが提供されるか（`remote_mobile` 起点は `claude-artifacts` と確認済み）
 2. プラグインを実際にインストールした状態（ローカル CLI、デスクトップアプリ起点のクラウド）で、フックの注入とスキルの読み込みが期待どおり働くか（`remote_mobile` 起点のクラウドでは確認済み）
+3. `ArtifactData` の `update` が入れ子のオブジェクトを深くマージするか（スキルでは、`ext` 全体を送ることで依存しないようにしている）
+4. mod（hooks module）から `claude-artifacts` を直接呼べるか（フックの制約からの推測で「呼べない」としている）
 
 ## プラグインの構成（実装済み）
 
@@ -88,6 +95,7 @@
 | プラグイン名 | `session-ledger`（`plugins/session-ledger/`） |
 | SessionStart フック | `hooks/session-start.sh`。matcher なし（全起動種別）。値と短い指示をプレーンテキストで標準出力に出す。jq に依存しない |
 | スキル | `skills/session-ledger/SKILL.md`。台帳の特定、ツール判定、新規作成と更新、書く内容とタイミング。手順の正はこのスキル一箇所 |
+| アダプタ | `skills/session-ledger/adapters/*.md`。拡張欄 `ext` に何を写すかを連携元ごとに定める。連携元のツールが使えるときだけ読む（現在は `open-items.md`） |
 
 - フックは単体でも検証済み：ローカル／クラウド、startup／resume／compact、https（トークン入り）・ssh・プロキシ形式のリモート URL、git なし、標準入力が空、detached HEAD、コミットがまだ無いブランチ。いずれも終了コード 0 で、メールアドレス・トークン・フルパスは出力されない
 - branch は `git symbolic-ref --short -q HEAD` で取る（`rev-parse --abbrev-ref HEAD` はコミットがまだ無いブランチで失敗するため）。detached HEAD では null

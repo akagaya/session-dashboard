@@ -96,6 +96,14 @@ button,select,input{font:inherit;color:inherit}
 .note{font-size:12.5px;color:var(--sub);border-left:2px solid var(--line);padding-left:8px;overflow-wrap:anywhere}
 .pr.open,.pr.draft{color:var(--g)}.pr.merged{color:var(--p)}.pr.closed{color:var(--sub)}
 .pr a{color:inherit}
+.ext{display:grid;gap:2px;font-size:12.5px}
+.ext-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;color:var(--sub)}
+.ext-h b{font-weight:600;color:var(--ink)}
+.ext-h time{font-size:12px}
+.ext ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.ext li{padding-left:8px;border-left:2px solid var(--line);color:var(--sub);overflow-wrap:anywhere}
+.ext li.flag{border-left-color:var(--r);color:var(--ink)}
+.card.dim .ext li.flag{color:var(--sub)}
 .tag{font-size:11.5px;padding:0 5px;border:1px solid var(--line);color:var(--sub);margin-left:6px;white-space:nowrap}
 .ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding-top:8px;border-top:1px solid var(--line)}
 .ft time{font-size:12px;color:var(--sub);white-space:nowrap}
@@ -140,6 +148,26 @@ const eff = r => {
 const prOpen = r => r.pr && (r.pr.state === 'open' || r.pr.state === 'draft');
 const shortId = id => id ? (id.length > 22 ? id.slice(0, 18) + '…' : id) : '';
 
+// 拡張欄 ext：ページは名前空間の意味を知らず、決まった形（label / summary / items / updatedAt）だけを描く
+const EXT_ITEMS = 3;
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const extEntries = r => isObj(r.ext)
+  ? Object.keys(r.ext).sort().map(k => [k, r.ext[k]]).filter(([, v]) => isObj(v))
+  : [];
+const extItems = v => Array.isArray(v.items) ? v.items.filter(i => isObj(i) && typeof i.text === 'string' && i.text) : [];
+const extText = r => extEntries(r).flatMap(([, v]) => [v.label, v.summary, ...extItems(v).map(i => i.text)]).join(' ');
+function ext(r) {
+  return extEntries(r).map(([k, v]) => {
+    const items = extItems(v), shown = items.slice(0, EXT_ITEMS), rest = items.length - shown.length;
+    const at = dt(v.updatedAt);
+    if (!v.label && !v.summary && !items.length) return '';
+    return `<div class="ext">
+      <div class="ext-h"><b>${esc(typeof v.label === 'string' && v.label ? v.label : k)}</b>${typeof v.summary === 'string' && v.summary ? `<span>${esc(v.summary)}</span>` : ''}${at ? `<time title="${esc(abs(at))}">${esc(rel(at))}時点</time>` : ''}</div>
+      ${shown.length ? `<ul>${shown.map(i => `<li class="${i.flag === true ? 'flag' : ''}">${esc(i.text)}</li>`).join('')}${rest > 0 ? `<li>ほか ${rest} 件</li>` : ''}</ul>` : ''}
+    </div>`;
+  }).join('');
+}
+
 let tt;
 function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 3500); }
 
@@ -156,6 +184,7 @@ function card(r) {
     ${r.repo || r.branch ? `<div class="row">${r.repo ? `<span class="mono">${esc(r.repo)}</span>` : ''}${r.branch ? `<span class="mono">${esc(r.branch)}</span>` : ''}</div>` : ''}
     <div class="row">${r.folder ? `<span>${esc(r.folder)}/</span>` : ''}${env ? `<span>${esc(env)}</span>` : ''}${id ? `<span class="mono" title="${esc(id)}">${esc(shortId(id))}</span>` : ''}</div>
     ${r.pr?.state && PR[r.pr.state] ? `<div class="row"><span class="pr ${esc(r.pr.state)}">PR ${prUrl ? `<a href="${esc(prUrl)}" target="_blank" rel="noopener">#${esc(r.pr.number ?? '')}</a>` : '#' + esc(r.pr.number ?? '')} ${PR[r.pr.state]}</span></div>` : ''}
+    ${ext(r)}
     ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
     <div class="ft">
       <time title="${esc(abs(last))}">${esc(rel(last))}</time>
@@ -173,7 +202,7 @@ function render() {
   const q = $('#q').value.trim().toLowerCase(), env = $('#env').value, onlyPr = $('#pr').checked, showArch = $('#arch').checked;
   const rows = docs.filter(r =>
     (showArch || !r.archived) && (!env || r.env?.kind === env) && (!onlyPr || prOpen(r)) &&
-    (!q || [r.title, r.repo, r.branch, r.folder, r.env?.host, r.note, r.cloudSessionId].join(' ').toLowerCase().includes(q)));
+    (!q || [r.title, r.repo, r.branch, r.folder, r.env?.host, r.note, r.cloudSessionId, extText(r)].join(' ').toLowerCase().includes(q)));
   rows.sort((a, b) => (dt(b.lastSeenAt) || 0) - (dt(a.lastSeenAt) || 0));
   $('#cnt').textContent = rows.length + ' 件';
   for (const k of ['attn', 'running', 'idle', 'done']) {
