@@ -230,7 +230,6 @@ const eff = r => {
 const prOpen = r => r.pr && (r.pr.state === 'open' || r.pr.state === 'draft');
 
 // 拡張欄 ext：ページは名前空間の意味を知らず、決まった形（label / summary / items / updatedAt）だけを描く
-const EXT_ITEMS = 3;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const extEntries = r => isObj(r.ext)
   ? Object.keys(r.ext).sort().map(k => [k, r.ext[k]]).filter(([, v]) => isObj(v))
@@ -239,12 +238,12 @@ const extItems = v => Array.isArray(v.items) ? v.items.filter(i => isObj(i) && t
 const extText = r => extEntries(r).flatMap(([, v]) => [v.label, v.summary, ...extItems(v).map(i => i.text)]).join(' ');
 function ext(r) {
   return extEntries(r).map(([k, v]) => {
-    const items = extItems(v), shown = items.slice(0, EXT_ITEMS), rest = items.length - shown.length;
+    const items = extItems(v);
     const at = dt(v.updatedAt);
     if (!v.label && !v.summary && !items.length) return '';
     return `<div class="ext">
       <div class="ext-h"><b>${esc(typeof v.label === 'string' && v.label ? v.label : k)}</b>${typeof v.summary === 'string' && v.summary ? `<span>${esc(v.summary)}</span>` : ''}${at ? `<time title="${esc(abs(at))}">${esc(rel(at))}時点</time>` : ''}</div>
-      ${shown.length ? `<ul>${shown.map(i => `<li class="${i.flag === true ? 'flag' : ''}">${esc(i.text)}</li>`).join('')}${rest > 0 ? `<li>ほか ${rest} 件</li>` : ''}</ul>` : ''}
+      ${items.length ? `<ul>${items.map(i => `<li class="${i.flag === true ? 'flag' : ''}">${esc(i.text)}</li>`).join('')}</ul>` : ''}
     </div>`;
   }).join('');
 }

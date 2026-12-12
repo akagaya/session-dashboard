@@ -80,14 +80,14 @@ claude plugin install session-ledger@session-dashboard
 | `ext.<名前空間>` | object \| null | `null` なら表示しない |
 | `ext.<名前空間>.label` | string | 見出し |
 | `ext.<名前空間>.summary` | string | 1 行の要約 |
-| `ext.<名前空間>.items` | `{text: string, flag: boolean}[]` | 項目。`flag: true` は強調。先頭 3 件まで表示 |
+| `ext.<名前空間>.items` | `{text: string, flag: boolean}[]` | 項目。`flag: true` は強調。すべて表示 |
 | `ext.<名前空間>.updatedAt` | ISO8601 | この内容の時点 |
 
 何をどの名前空間に書くかは、スキルのアダプタ（`plugins/session-ledger/skills/session-ledger/adapters/`）が決める。現在のアダプタ：
 
 | 名前空間 | 元 | 内容 |
 |---|---|---|
-| `open-items` | [open-items](https://github.com/akagaya/claude-code-mods/tree/main/plugins/open-items) の台帳ツール | 開いている件数と、blocking の項目（最大 3 件、本文は 30 字程度） |
+| `open-items` | [open-items](https://github.com/akagaya/claude-code-mods/tree/main/plugins/open-items) の台帳ツール | 開いている件数と、開いている項目すべて（blocking を先に。本文は 30 字程度） |
 
 アダプタは、元のツールがそのセッションで使えるときだけ働く。元のプラグインに台帳側の変更は要らない。
 
