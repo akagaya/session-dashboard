@@ -78,7 +78,7 @@
 - SessionEnd では `mcp_tool` 自体が使えない（`no MCP client context`）
 - よって、権限待ち・入力待ちなどモデルが止まっている状態は書けない。SessionEnd での終了記録もできないので、ページ側の「12 時間無更新で不明」で扱う
 - SessionStart は `command` と `mcp_tool` のみ対応。`additionalContext` は `hookSpecificOutput` で返すか、標準出力のプレーンテキストでもよい（上限 10,000 文字）
-- mod（hooks module）からは、`$.mcp.call("claude-artifacts", "db_get", …)` で台帳を読めた（`isError=false`。2026-12-12、ローカル CLI で確認）。設定ファイルのフックと違い、権限の確認を飛ばすことを理由に拒否されなかった。書き込み（`db_write`）は未確認
+- mod（hooks module）からは、`$.mcp.call("claude-artifacts", "db_get", …)` で台帳を読めた（`isError=false`。2026-12-12、ローカル CLI で確認）。設定ファイルのフックと違い、権限の確認を飛ばすことを理由に拒否されなかった。書き込みも、`$.mcp.call("claude-artifacts", "db_write", …)` の `merge` で `hooktest` に文書を新規作成でき、セッション側の `db_get` で中身を確認した。既にある文書に `ifVersion` なしで書くと 409 `version_mismatch` で失敗し、競合検出は mod 経由でも働く（2026-12-12、ローカル CLI で確認）。mod の中では `new Date().toISOString()` で現在時刻が取れた
 
 ### クラウドへの配布
 
@@ -89,7 +89,7 @@
 ## 未確認事項
 
 1. GitHub Action 起点のクラウド環境で、どちらの db ツールが提供されるか（`remote_mobile` 起点・Web 起点は `claude-artifacts` と確認済み）
-2. mod（hooks module）から `claude-artifacts` の `db_write` で書き込めるか（`db_get` での読み取りはできた）。書ければ、権限待ちなどモデルが止まっている状態を mod から書ける見込みがある
+2. mod から台帳に書く場合に、権限待ち・入力待ちなどモデルが止まっている状態を捉えられるイベントがあるか、クラウドに mod を配布できるか（mod から `claude-artifacts` の読み書きができることは確認済み）
 
 ## プラグインの構成（実装済み）
 
