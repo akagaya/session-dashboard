@@ -66,6 +66,7 @@
 - `ArtifactData` の `update` に古い `if_version` を渡すと `version_mismatch` で失敗し、何も書かれない（競合検出は機能する）
 - `claude-artifacts` の `db_write`（`merge`）に古い `ifVersion` を渡した場合も、409 `version_mismatch` で失敗し、何も書かれない
 - `claude-artifacts` の `merge` は入れ子のオブジェクトを深くマージする（`ext.a` を書いた後に `ext.b` を書いても `ext.a` は残る）。配列は丸ごと置き換わる。`{"__delete__": true}` は入れ子の中でも効く（2026-12-11、クラウドで確認）
+- `ArtifactData` の `update` も入れ子のオブジェクトを深くマージする（`ext.a` を書いた後に `ext.b` を書いても `ext.a` は残る）。`{"__delete__": true}` も入れ子の中で効き、指定したキーだけが消える。確かめたのは 2 段の入れ子（`ext.<名前空間>`）までで、より深い入れ子と配列は未確認（2026-12-12、クラウドで確認）。これを受けて、スキルは両ツールとも `ext` の自分の名前空間だけを送る（session-ledger 0.2.2）
 - 環境変数（`SESSION_LEDGER_SLUG` を含む）はクラウド環境ごとに設定する。設定していない環境で起動したセッションには入らない（Default に設定済みでも、別の環境で起動したセッションでは未設定だった）
 - `claude -p`（SDK モード）では `claude-artifacts` が既定で読み込まれない（`artifact_tool_off (sdk_default_off)`）
 - デスクトップアプリ起点のクラウドでは `CLAUDE_CODE_DISABLE_ARTIFACT=1` でも db ツールは使えた
@@ -87,8 +88,7 @@
 ## 未確認事項
 
 1. GitHub Action 起点のクラウド環境で、どちらの db ツールが提供されるか（`remote_mobile` 起点・Web 起点は `claude-artifacts` と確認済み）
-2. `ArtifactData` の `update` が入れ子のオブジェクトを深くマージするか（スキルでは、`ext` 全体を送ることで依存しないようにしている）
-3. mod（hooks module）から `claude-artifacts` を直接呼べるか（フックの制約からの推測で「呼べない」としている）
+2. mod（hooks module）から `claude-artifacts` を直接呼べるか（フックの制約からの推測で「呼べない」としている）
 
 ## プラグインの構成（実装済み）
 
