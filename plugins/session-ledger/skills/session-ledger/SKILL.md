@@ -128,5 +128,4 @@ SessionStart フックが `[session-ledger]` で始まるテキストを注入�
 書き方の共通ルール：
 
 - 単独では書かず、「4. 書く内容」の更新（`agentState` の変更など）と同じ書き込みにまとめる。状態の変更が無いターンでアダプタの内容だけが変わった場合は、ターンを終える直前に `lastSeenAt` とあわせて書く
-- `claude-artifacts`：`ext` の下は自分の名前空間だけを送る（`merge` は入れ子を深くマージするので、他の名前空間は残る）
-- `ArtifactData`：`update` が入れ子を深くマージするかは未確認。読んだ文書の `ext` を元に、他の名前空間も含めた `ext` 全体を送る
+- `ext` の下は自分の名前空間だけを送る。`claude-artifacts` の `merge` も `ArtifactData` の `update` も入れ子を深くマージするので、他の名前空間は残る

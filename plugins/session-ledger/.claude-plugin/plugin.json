@@ -1,6 +1,6 @@
 {
   "name": "session-ledger",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "セッション開始時に台帳への登録情報と指示を注入し、セッション側の Claude が台帳に自分を登録・更新する",
   "author": {
     "name": "akagaya"
