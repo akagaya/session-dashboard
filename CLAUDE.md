@@ -13,7 +13,7 @@
 - 台帳への読み書きは、ローカル CLI・クラウドの両方で確認済み（下記「確認済みの事実」）
 - スキーマ・状態値・書き込み例は `README.md` を参照
 - 汎用の拡張欄 `ext` と、open-items 用のアダプタを追加（session-ledger 0.2.0）。ページの描画はモックデータで確認済み。ローカル CLI の実際のセッションでも、アダプタが未決事項を `ext.open-items` に写し、ページに表示されること、0 件で `null` にして表示が消えることを確認済み（2026-12-12、session-ledger 0.2.1）
-- プラグイン `session-ledger` の初版を実装済み（`plugins/session-ledger/`、マーケットプレイスは `.claude-plugin/marketplace.json`）。クラウド（`claude --cloud` 相当の引き継ぎ起点）でフック出力どおりに `ArtifactData` で登録できることを確認済み。モバイルアプリ起点（`remote_mobile`）のクラウドでも、フックの注入・スキルの読み込み・`claude-artifacts` での登録と更新を確認済み（2026-12-11）。ローカル CLI でも、フックの注入・スキルの読み込み・`claude-artifacts` での新規作成（`merge`）と更新（`merge` + `ifVersion`）・ページでの表示を確認済み（2026-12-12）。デスクトップアプリ起点（`remote_desktop`）のクラウドでも、フックの注入・スキルの読み込み・`claude-artifacts` での新規作成（`merge`）と更新（`merge` + `ifVersion`）を確認済み（2026-12-12。ページでの表示は未確認）。このとき環境に入っていたプラグインは 0.1.0 で、0.2.x の `ext` 連携はこの起点では未確認
+- プラグイン `session-ledger` の初版を実装済み（`plugins/session-ledger/`、マーケットプレイスは `.claude-plugin/marketplace.json`）。クラウド（`claude --cloud` 相当の引き継ぎ起点）でフック出力どおりに `ArtifactData` で登録できることを確認済み。モバイルアプリ起点（`remote_mobile`）のクラウドでも、フックの注入・スキルの読み込み・`claude-artifacts` での登録と更新を確認済み（2026-12-11）。ローカル CLI でも、フックの注入・スキルの読み込み・`claude-artifacts` での新規作成（`merge`）と更新（`merge` + `ifVersion`）・ページでの表示を確認済み（2026-12-12）。デスクトップアプリ起点（`remote_desktop`）のクラウドでも、フックの注入・スキルの読み込み・`claude-artifacts` での新規作成（`merge`）と更新（`merge` + `ifVersion`）を確認済み（2026-12-12。ページでの表示は未確認）。このとき環境に入っていたプラグインは 0.1.0 で、0.2.x の `ext` 連携はこの起点では未確認。Web 起点（セッション情報の `origin` が `web_claude_ai`）のクラウドでも、フックの注入・スキルの読み込み・`claude-artifacts` での新規作成（`merge`）と更新（`merge` + `ifVersion`）を確認済み（2026-12-12。ページでの表示は未確認）
 
 ## 決定事項
 
@@ -44,10 +44,11 @@
 | `CLAUDE_CODE_REMOTE` | 未設定 | `true` |
 | `CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE` | 未設定 | `cloud_default` など |
 | `CLAUDE_CODE_REMOTE_SESSION_ID` | 未設定 | `cse_...` |
-| `CLAUDE_CODE_ENTRYPOINT` | `cli` | `remote_desktop`（デスクトップアプリ起点）、`remote_mobile`（モバイルアプリ起点と推測。名前からの推測で、起動元との対応は未検証）、`remote`（ローカルセッションからの引き継ぎ起点）など |
+| `CLAUDE_CODE_ENTRYPOINT` | `cli` | `remote_desktop`（デスクトップアプリ起点）、`remote_mobile`（モバイルアプリ起点と推測。名前からの推測で、起動元との対応は未検証）、`remote`（Web 起点で確認。ローカルセッションからの引き継ぎ起点も `remote` としていた）など |
 | `CLAUDE_CODE_USER_EMAIL` | — | **実メールアドレスが入っている**。フックで `env` をまとめて送らず、必要な変数だけ名前で取り出すこと |
 
 - URL 側のセッション ID は `CLAUDE_CODE_REMOTE_SESSION_ID` の `cse_` を `session_` に置き換えたもの。公式ドキュメント（claude-code-on-the-web）に `https://claude.ai/code/${CLAUDE_CODE_REMOTE_SESSION_ID/#cse_/session_}` と明記があり、実測でも 2 件一致した
+- `CLAUDE_CODE_ENTRYPOINT=remote` は Web 起点でも出るため、この変数だけでは起動元を区別できない。起動元は Claude Code Remote の `get_session` が返す `origin`（Web 起点は `web_claude_ai`）で確かめる
 - Artifact のページから呼べる Claude Code Remote 系のツールはスケジュールタスク関連のみで、セッション一覧は取れない（だから自己登録方式にしている）
 
 ### 台帳 db を触るツール（環境によって違う）
@@ -57,7 +58,8 @@
 | ローカル CLI | `mcp__claude-artifacts__db_*` | `set` / `merge` | `merge` + `ifVersion` |
 | クラウド（デスクトップアプリ起点） | `mcp__claude-artifacts__db_*`（ToolSearch で遅延ロード。プラグイン経由の登録でも確認済み） | `merge` | `merge` + `ifVersion` |
 | クラウド（`remote_mobile` 起点） | `mcp__claude-artifacts__db_*`（ToolSearch で遅延ロード。`ArtifactData` は使わずに済んだ） | `merge` | `merge` + `ifVersion` |
-| クラウド（CLI の `claude --cloud` 起点、ローカルからの引き継ぎ起点 `remote`） | `ArtifactData`（`claude-artifacts` は無い） | `set` | `update` + `if_version`（文書が無いと失敗する） |
+| クラウド（Web 起点、`origin: web_claude_ai`、entrypoint は `remote`） | `mcp__claude-artifacts__db_*`（ToolSearch で遅延ロード。プラグイン経由の登録で確認済み） | `merge` | `merge` + `ifVersion` |
+| クラウド（CLI の `claude --cloud` 起点、ローカルからの引き継ぎ起点。entrypoint は `remote`） | `ArtifactData`（`claude-artifacts` は無い。entrypoint が同じ `remote` の Web 起点では `claude-artifacts` が使えたので、entrypoint ではどちらのツールかを判別できない） | `set` | `update` + `if_version`（文書が無いと失敗する） |
 
 - 両ツールは同じ db を見ている（`ArtifactData` で書いた文書をローカルの `db_get` で読めた）
 - `ArtifactData` の `url` には `https://claude.ai/code/artifact/<slug>`（slug は UUID 形式）を渡せる。`https://claude.ai/artifact/<短い ID>` 形式（`Artifact` の list に出る URL）でも同じ db を読めた
@@ -84,7 +86,7 @@
 
 ## 未確認事項
 
-1. Web 起点・GitHub Action 起点のクラウド環境で、どちらの db ツールが提供されるか（`remote_mobile` 起点は `claude-artifacts` と確認済み）
+1. GitHub Action 起点のクラウド環境で、どちらの db ツールが提供されるか（`remote_mobile` 起点・Web 起点は `claude-artifacts` と確認済み）
 2. `ArtifactData` の `update` が入れ子のオブジェクトを深くマージするか（スキルでは、`ext` 全体を送ることで依存しないようにしている）
 3. mod（hooks module）から `claude-artifacts` を直接呼べるか（フックの制約からの推測で「呼べない」としている）
 
