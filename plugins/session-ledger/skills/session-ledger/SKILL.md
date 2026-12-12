@@ -116,7 +116,7 @@ SessionStart フックが `[session-ledger]` で始まるテキストを注入�
 | `ext.<名前空間>` | object \| null | `null` にすると表示されない |
 | `ext.<名前空間>.label` | string | 見出し |
 | `ext.<名前空間>.summary` | string | 1 行の要約 |
-| `ext.<名前空間>.items` | `{"text": string, "flag": boolean}[]` | 項目。`flag: true` は強調表示。ページは先頭 3 件まで表示 |
+| `ext.<名前空間>.items` | `{"text": string, "flag": boolean}[]` | 項目。`flag: true` は強調表示。ページはすべて表示 |
 | `ext.<名前空間>.updatedAt` | ISO8601 | この内容の時点 |
 
 何をどの名前空間に書くかは、アダプタ（このスキルのフォルダの `adapters/` 以下）が決めます。条件を満たすアダプタだけを読み、その指示に従ってください。アダプタの無い内容を `ext` に書かないでください。
